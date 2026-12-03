@@ -47,6 +47,7 @@ soru ─► L1 Guard ──► L2 Kural ──► L3 Hafif LLM ──► L4 Doğ
 | [`index.html`](index.html), [`web/`](web/) | Bekleme döngüsü ↔ yanıt klibi çift-video geçişi, şeffaflık paneli. |
 | [`clips.json`](clips.json) | 19 yanıt + 1 bekleme + 3 fallback klibinin tek doğruluk kaynağı. |
 | [`tools/make_clips.py`](tools/make_clips.py) | edge-tts + Pillow + ffmpeg ile klipleri sıfırdan üretir (`media/`). |
+| [`tools/mascot.py`](tools/mascot.py) | Kodla çizilen özgün Dr. Reflog maskotu: sesle ağız, göz kırpma, pozlar. |
 | [`tools/record_demo.py`](tools/record_demo.py) | Demo videosunu Playwright ile çalışan arayüzden kaydeder, klip seslerini ffmpeg ile hizalar. |
 | [`tests/`](tests/) | `golden_eval.json` (44 soru) + router/sunucu birim testleri. |
 | [`eval.py`](eval.py) | Tek komutluk eval koşucusu ve Diferansiyel Eval. |
@@ -100,7 +101,8 @@ soru ─► L1 Guard ──► L2 Kural ──► L3 Hafif LLM ──► L4 Doğ
 
 - **Ses:** Her cümle ayrı seslendirilir (`edge-tts`, `tr-TR-AhmetNeural`); böylece altyazı sesle kesin senkron olur. Türkçe ses İngilizce Git terimlerini harf harf okuduğu için yalnızca sese uygulanan bir okunuş sözlüğü var (`push → puş`, `rebase → ribeyz`, `HEAD@{1} → hed süslü parantez bir`).
 - **Görüntü:** Cümle başına bir kare: sesle senkron altyazı, **Teşhis → Tedavi → Uyarı** aşama göstergesi, komutlar anlatıldıkları anda terminale düşer (son komutta imleç), altta kayan EKG çizgisi ve ilerleme çubuğu.
-- **Döngü:** Bekleme döngüsünün süresi EKG periyodunun tam katıdır, döngü atlamadan döner.
+- **Maskot:** Terminalin sağındaki nöbet masasında, kodla çizilmiş özgün **Dr. Reflog** oturur. Ağzı sesin şiddetine göre açılır, göz kırpar, kaşları oynar. Kliplere göre pozu değişir: belirsiz soruda elinde not panosuyla belirti bekler, saldırıda "dur" eli kaldırır, konu dışı soruda omuz silker.
+- **Döngü:** Bekleme döngüsünde önce el sallayıp karşılar, sonra sessizce iş yapar: stetoskobunu dinler, laptopta yazar, sırada bekleyen hastalara ve saatine bakar. Süre EKG periyodunun tam katıdır, döngü atlamadan döner.
 - Yeniden üretmek: `py tools/make_clips.py --force` (internet gerekir; `--voice tr-TR-EmelNeural` ile kadın sesi).
 
 ## AI Ajan Beyanı

@@ -5,6 +5,8 @@
   görüntü : Pillow ile cümle başına bir kare — altyazı, Teşhis/Tedavi/Uyarı aşaması,
             anlatıldığı anda terminale düşen komutlar
   hareket : ffmpeg ile alttan kayan EKG çizgisi + ilerleme çubuğu
+  maskot  : nöbet masasında konuşan Dr. Reflog (tools/mascot.py); bekleme döngüsünde
+            sessiz kısımda stetoskop / laptop / sıradaki hastalar animasyonları
   çıktı   : media/<ID>.mp4 + media/<ID>.jpg (poster)
 
 Kullanım:  py tools/make_clips.py [--only GIT_RESET_01 ...] [--force] [--voice tr-TR-EmelNeural]
@@ -26,6 +28,8 @@ import edge_tts
 import imageio_ffmpeg
 from PIL import Image, ImageDraw, ImageFont
 
+import mascot
+
 ROOT = Path(__file__).resolve().parent.parent
 MEDIA = ROOT / "media"
 BUILD = ROOT / "build" / "clips"
@@ -37,6 +41,10 @@ ECG_PERIOD_S = 320 / ECG_SPEED
 SAMPLE_RATE = 24000
 GAP_S = 0.28       # cümleler arası nefes
 TAIL_S = 0.7       # son cümleden sonra
+TERM_R = 1000      # terminalin sağ kenarı; sağında maskotun nöbet masası
+DESK_X, DESK_Y = TERM_R + 10, 196
+# bekleme döngüsünün sessiz "iş yapıyor" kısmı: (poz, süre)
+IDLE_ACTS = [("stetho", 3.6), ("laptop", 4.4), ("patients", 2.6), ("watch", 2.2), ("talk", 1.2)]
 
 BG = (11, 16, 19)
 PANEL = (17, 25, 30)
@@ -258,13 +266,17 @@ def draw_frame(clip: dict, sentence: str, phase: int, shown: int, newest: int, h
 
     # terminal kutusu
     top, bottom = max(y + 14, 196), 452
-    d.rounded_rectangle((40, top, W - 40, bottom), 10, fill=(7, 11, 13), outline=LINE)
+    d.rounded_rectangle((40, top, TERM_R, bottom), 10, fill=(7, 11, 13), outline=LINE)
+    d.rounded_rectangle((DESK_X, DESK_Y, W - 40, bottom), 10, fill=(14, 21, 25), outline=LINE)
     for i, c in enumerate((RED, AMBER, GREEN)):
         d.ellipse((60 + i * 22, top + 14, 72 + i * 22, top + 26), fill=c)
     cmds = clip.get("commands") or []
     cy = top + 44
     if cmds:
-        mono = font("mono", 25)
+        size = 25  # en uzun komut terminale sığana kadar küçült
+        while size > 16 and max(d.textlength(c, font=font("mono", size)) for c in cmds) > TERM_R - 92 - 30:
+            size -= 1
+        mono = font("mono", size)
         for i, cmd in enumerate(cmds[:shown]):
             if cy > bottom - 34:
                 break
@@ -275,14 +287,16 @@ def draw_frame(clip: dict, sentence: str, phase: int, shown: int, newest: int, h
                 d.text((92, cy), cmd, font=mono, fill=GREEN if i == newest else (150, 200, 170))
                 if i == newest:  # imleç
                     end = 92 + d.textlength(cmd, font=mono) + 6
-                    d.rectangle((end, cy + 3, end + 12, cy + 27), fill=GREEN)
+                    d.rectangle((end, cy + 3, end + 12, cy + 3 + size - 1), fill=GREEN)
             cy += 36
         if shown == 0:
             d.text((64, cy), "$", font=mono, fill=MUTED)
             d.rectangle((92, cy + 3, 104, cy + 27), fill=GREEN)
     else:
-        bf = font("bold", 44)
-        d.text((W / 2, (top + bottom) / 2 + 8), clip["title"], font=bf, fill=accent, anchor="mm")
+        size = 44
+        while size > 24 and d.textlength(clip["title"], font=font("bold", size)) > TERM_R - 40 - 60:
+            size -= 2
+        d.text(((40 + TERM_R) / 2, (top + bottom) / 2 + 8), clip["title"], font=font("bold", size), fill=accent, anchor="mm")
 
     # altyazı bandı
     d.rounded_rectangle((40, 466, W - 40, 588), 10, fill=PANEL)
@@ -314,7 +328,8 @@ def render_clip(clip: dict, args, ffmpeg: str, ecg_path: Path, bar_path: Path, e
     cid = clip["id"]
     sentences = split_sentences(clip["transcript"])
     wav, durs = synth(cid, sentences, args, ffmpeg)
-    total = sum(durs)
+    speech = sum(durs)
+    total = speech + (sum(s for _, s in IDLE_ACTS) if clip.get("loop") else 0)
     if clip.get("loop"):  # kesintisiz döngü: süre EKG periyodunun katı olsun
         target = math.ceil(total / ECG_PERIOD_S) * ECG_PERIOD_S
         durs[-1] += target - total
@@ -341,20 +356,58 @@ def render_clip(clip: dict, args, ffmpeg: str, ecg_path: Path, bar_path: Path, e
     concat = BUILD / f"{cid}_concat.txt"
     concat.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
+    # maskot: ses şiddeti -> ağız; poz zaman çizelgesi klibin türüne göre
+    n = math.ceil(total * FPS)
+    with wave.open(str(wav)) as w:
+        levels = mascot.speech_levels(w.readframes(w.getnframes()), SAMPLE_RATE, n, FPS)
+    timeline = mascot_timeline(clip, durs, speech)
+
     fc = (f"[0:v]fps={FPS},format=rgba[base];"
           f"[base][1:v]overlay=x='-mod(t*{ECG_SPEED},{W})':y={ECG_Y}[e];"
-          f"[e][2:v]overlay=x='-w+w*t/{total:.3f}':y={H - 6},format=yuv420p[v]")
+          f"[e][2:v]overlay=x='-w+w*t/{total:.3f}':y={H - 6}[eb];"
+          f"[eb][4:v]overlay=x={DESK_X}:y={DESK_Y},format=yuv420p[v]")
     out = ROOT / clip["video"]
-    subprocess.run([ffmpeg, "-y", "-loglevel", "error",
-                    "-f", "concat", "-safe", "0", "-i", concat.name,
-                    "-loop", "1", "-framerate", str(FPS), "-i", ecg_path.name,
-                    "-loop", "1", "-framerate", str(FPS), "-i", bar_path.name,
-                    "-i", wav.name,
-                    "-filter_complex", fc, "-map", "[v]", "-map", "3:a", "-t", f"{total:.3f}",
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-r", str(FPS),
-                    "-c:a", "aac", "-b:a", "96k", "-ar", "44100", "-movflags", "+faststart", str(out)],
-                   check=True, cwd=BUILD)
+    proc = subprocess.Popen([ffmpeg, "-y", "-loglevel", "error",
+                             "-f", "concat", "-safe", "0", "-i", concat.name,
+                             "-loop", "1", "-framerate", str(FPS), "-i", ecg_path.name,
+                             "-loop", "1", "-framerate", str(FPS), "-i", bar_path.name,
+                             "-i", wav.name,
+                             "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{mascot.CW}x{mascot.CH}",
+                             "-framerate", str(FPS), "-i", "-",
+                             "-filter_complex", fc, "-map", "[v]", "-map", "3:a", "-af", "apad", "-t", f"{total:.3f}",
+                             "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-r", str(FPS),
+                             "-c:a", "aac", "-b:a", "96k", "-ar", "44100", "-movflags", "+faststart", str(out)],
+                            stdin=subprocess.PIPE, cwd=BUILD)
+    for i, img in enumerate(mascot.frames(timeline, levels, FPS, loop=bool(clip.get("loop")))):
+        proc.stdin.write(img.tobytes())
+        if i == 0:  # posterde de maskot olsun
+            poster = Image.open(MEDIA / f"{cid}.jpg").convert("RGBA")
+            poster.alpha_composite(img, (DESK_X, DESK_Y))
+            poster.convert("RGB").save(MEDIA / f"{cid}.jpg", quality=84)
+    proc.stdin.close()
+    if proc.wait():
+        raise RuntimeError(f"ffmpeg hatası: {cid}")
     return total
+
+
+def mascot_timeline(clip: dict, durs: list[float], speech: float) -> list[tuple[float, str]]:
+    """Klibin türüne göre maskot pozları: [(başlangıç_sn, poz), ...]."""
+    first = durs[0] if durs else 0
+    cid = clip["id"]
+    if clip.get("loop"):  # karşılama + konuşma, ardından sessizce iş yapar
+        tl, t = [(0.0, "wave"), (min(2.2, first), "talk")], speech
+        for pose, sec in IDLE_ACTS:
+            tl.append((t, pose))
+            t += sec
+        return tl
+    if cid == "FALLBACK_UNSURE":   # belirti bekler: not panosu elinde
+        return [(0.0, "clipboard")]
+    if cid == "FALLBACK_GUARD":    # "dur" eli, sonra sakin anlatım
+        return [(0.0, "stop"), (first, "talk")]
+    if cid == "FALLBACK_OFFTOPIC":  # omuz silker
+        return [(0.0, "shrug"), (first, "talk")]
+    # yanıt klipleri: anlatırken konuşur, sondaki sessizlikte laptopa not düşer
+    return [(0.0, "talk"), (max(first, speech - 1.1), "laptop")]
 
 
 def main():

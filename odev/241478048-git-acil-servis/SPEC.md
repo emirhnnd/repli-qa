@@ -134,7 +134,7 @@ girdi ─► L1 Guard ─► L2 Kural ─► L3 Hafif LLM ─► L4 Doğrulayıc
 
 ## 8. Klip Üretim Planı (Yol B)
 
-Telif sorunu olmaması için tüm klipler sıfırdan üretilir: `edge-tts` (Türkçe ses, `tr-TR-AhmetNeural`) ile transkript seslendirilir, Pillow ile terminal görünümlü kare (başlık + komutlar) çizilir, `ffmpeg` ile ses + görüntü `.mp4`'e birleştirilir. Script: `tools/make_clips.py`.
+Telif sorunu olmaması için tüm klipler sıfırdan üretilir: `edge-tts` (Türkçe ses, `tr-TR-AhmetNeural`) ile transkript seslendirilir, Pillow ile terminal görünümlü kare (başlık + komutlar) çizilir, `ffmpeg` ile ses + görüntü `.mp4`'e birleştirilir; kodla çizilen özgün Dr. Reflog maskotu (`tools/mascot.py`) sesle senkron konuşur. Script: `tools/make_clips.py`.
 
 ## 9. Değişiklik Günlüğü
 
