@@ -5,7 +5,7 @@
 
 "Yanlışlıkla `git reset --hard` attım!" diye panikleyen birine uzun bir sohbet metni değil, ekranda doğru komutun yazdığı 15 saniyelik bir klip lazım. Git Acil Servis soruyu **JEV System One** hibrit yönlendiricisiyle (guard → kural → hafif LLM → doğrulayıcı) 23 kliplik özgün arşivden (19 yanıt, 1 bekleme döngüsü, 3 fallback) birine eşler. Acil durumların yanında Git'e yeni başlayanların temel kafa karışıklıklarını da ("git status neden kırmızı?", "commit ettim ama GitHub'da yok") karşılar. Gerçek Git hata mesajını yapıştırmak da yeterli: `! [rejected]`, `Permission denied (publickey)`, `GH001` gibi çıktılar LLM'e gitmeden doğru klibe düşer; karar verilirken sesli bir **bekleme döngüsü** oynar.
 
-- **Demo video (76 sn):** [demo/demo.mp4](demo/demo.mp4) — çalışan sistemden [`tools/record_demo.py`](tools/record_demo.py) ile otomatik kaydedildi (sahneleme yok): adım başlıkları ekrandaki gerçek katmanı okur, ücretsiz modelin `429` verdiği an da olduğu gibi görünür.
+- **Demo video (76 sn):** https://youtu.be/YLFvelSvAqU (yedek: [demo/demo.mp4](demo/demo.mp4)) — çalışan sistemden [`tools/record_demo.py`](tools/record_demo.py) ile otomatik kaydedildi (sahneleme yok): adım başlıkları ekrandaki gerçek katmanı okur, ücretsiz modelin `429` verdiği an da olduğu gibi görünür.
 - **Sözleşme ve kabul eşikleri:** [SPEC.md](SPEC.md)
 - **Ölçülmüş sonuçlar:** [eval_report.md](eval_report.md)
 
